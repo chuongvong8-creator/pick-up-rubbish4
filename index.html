@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SDGs 不塑永續-淨灘</title>
+  <style>
+    :root{
+      --beach:#f3d9a6;
+      --sea:#74c0e8;
+      --sand-gradient: linear-gradient(180deg, #fff7ea 0%, var(--beach) 60%);
+      --header-bg: rgba(255,255,255,0.3);
+    }
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans TC',sans-serif}
+    body{
+      background: linear-gradient(180deg,var(--sea) 0%, #87d1f0 20%, var(--beach) 40%);
+      overflow:hidden;
+    }
+    .scene{position:relative;width:100%;height:100vh;}
+    header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:18px 22px;z-index:1000;pointer-events:none;}
+    .title{pointer-events:auto;font-weight:800;font-size:22px;color:#08324a}
+    .scoreboard{pointer-events:auto;display:flex;gap:12px;align-items:center;font-weight:700;color:#08324a}
+    .badge{background:var(--header-bg);backdrop-filter:blur(4px);padding:8px 12px;border-radius:10px}
+    .beach{position:absolute;left:0;right:0;bottom:0;height:62%;background:var(--sand-gradient);border-top-left-radius:60% 25%;border-top-right-radius:60% 25%;box-shadow:inset 0 6px 30px rgba(0,0,0,0.06);overflow:hidden;}
+    .wave{position:absolute;left:-10%;right:-10%;height:18%;top:-8%;background:rgba(255,255,255,0.12);border-radius:50%;filter:blur(6px)}
+    .wave.two{top:-3%;opacity:0.9}
+    .trash{position:absolute;transform-origin:center center;cursor:pointer;user-select:none;transition:transform .25s ease,opacity .25s ease;display:flex;align-items:center;justify-content:center;}
+    .trash img{display:block;width:100%;height:auto;}
+    .trash:hover{transform:scale(1.1) rotate(var(--rot));}
+    .pop{position:absolute;transform:translate(-50%,-130%);background:rgba(0,0,0,0.75);color:white;padding:6px 8px;border-radius:6px;font-size:12px;white-space:nowrap}
+    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);z-index:2000;opacity:0;pointer-events:none;transition:opacity .2s}
+    .overlay.show{opacity:1;pointer-events:auto}
+    .panel{background:white;border-radius:14px;padding:28px 32px;text-align:center;min-width:300px}
+    .panel h2{margin:0 0 12px;font-size:22px}
+    .btn{display:inline-block;padding:10px 16px;border-radius:10px;border:0;background:#0b7285;color:white;font-weight:700;cursor:pointer}
+    .muted{font-weight:600;font-size:13px;color:#165b74}
+    @media (max-width:600px){.title{font-size:18px}.panel{min-width:240px;padding:20px}}
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <header>
+      <div class="title">SDGs 不塑永續-淨灘</div>
+      <div class="scoreboard">
+        <div class="badge">分數：<span id="score">0</span></div>
+        <div class="badge">剩餘：<span id="remaining">50</span></div>
+      </div>
+    </header>
+
+    <div class="beach" id="beach">
+      <div class="wave"></div>
+      <div class="wave two"></div>
+    </div>
+
+    <div class="overlay" id="overlay" aria-hidden="true">
+      <div class="panel">
+        <h2 id="overlay-title">任務成功 🎉</h2>
+        <p class="muted" id="overlay-sub">你已將海灘清理乾淨！</p>
+        <div style="margin-top:14px">
+          <button class="btn" id="next-btn">前往下一關</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TRASH_COUNT = 50;
+    const TRASH_TYPES = [
+      {name:'保特瓶',img:'https://cdn-icons-png.flaticon.com/512/616/616408.png',sizeCategory:'medium',points:10},
+      {name:'紙類',img:'https://cdn-icons-png.flaticon.com/512/1995/1995574.png',sizeCategory:'small',points:5},
+      {name:'餐盒',img:'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',sizeCategory:'medium',points:10},
+      {name:'塑膠袋',img:'https://cdn-icons-png.flaticon.com/512/4379/4379382.png',sizeCategory:'small',points:5},
+      {name:'保麗龍',img:'https://cdn-icons-png.flaticon.com/512/869/869869.png',sizeCategory:'medium',points:10},
+      {name:'飲料杯',img:'https://cdn-icons-png.flaticon.com/512/2921/2921822.png',sizeCategory:'small',points:5},
+      {name:'漂流垃圾',img:'https://cdn-icons-png.flaticon.com/512/1725/1725155.png',sizeCategory:'large',points:20}
+    ];
+
+    const beach=document.getElementById('beach');
+    const scoreEl=document.getElementById('score');
+    const remEl=document.getElementById('remaining');
+    const overlay=document.getElementById('overlay');
+    const nextBtn=document.getElementById('next-btn');
+
+    let score=0,remaining=TRASH_COUNT;
+
+    function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+
+    function createTrash(){
+      for(let i=0;i<TRASH_COUNT;i++){
+        const t=TRASH_TYPES[randInt(0,TRASH_TYPES.length-1)];
+        const el=document.createElement('div');
+        el.className='trash';
+        let sizePx=40;
+        if(t.sizeCategory==='small') sizePx=randInt(40,60);
+        else if(t.sizeCategory==='medium') sizePx=randInt(60,80);
+        else sizePx=randInt(80,110);
+        el.style.width=sizePx+'px';
+        const topPct=randInt(52,90);
+        const leftPct=randInt(2,92);
+        el.style.top=topPct+'%';
+        el.style.left=leftPct+'%';
+        const rot=randInt(-45,45)+'deg';
+        el.style.setProperty('--rot',rot);
+        el.style.transform=`rotate(${rot})`;
+        el.dataset.points=t.points;
+        el.innerHTML=`<img src="${t.img}" alt="${t.name}"><div class='pop' style='display:none'>+${t.points}</div>`;
+
+        el.addEventListener('click',function(){
+          const pts=Number(this.dataset.points)||5;
+          score+=pts;remaining-=1;
+          scoreEl.textContent=score;remEl.textContent=remaining;
+          const popup=this.querySelector('.pop');
+          if(popup){popup.style.display='block';}
+          this.style.opacity=0;this.style.transform='scale(.6)';
+          setTimeout(()=>this.remove(),350);
+          if(remaining<=0){setTimeout(()=>showOverlay(),300)}
+        });
+        beach.appendChild(el);
+      }
+    }
+
+    function showOverlay(){
+      overlay.classList.add('show');
+      document.getElementById('overlay-sub').textContent=`總分：${score}，感謝你讓海灘更乾淨！`;
+    }
+
+    nextBtn.addEventListener('click',()=>location.reload());
+
+    createTrash();
+  </script>
+</body>
+</html>
